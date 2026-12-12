@@ -8,7 +8,9 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.List;
 
-public class Character {
+// Dibantu AI untuk menerapkan hierarki objek permainan tanpa mengubah
+// perilaku gerak, animasi, maupun penggambaran karakter yang sudah ada.
+public class Character extends GameObject implements Collidable {
 
     // Arah hadap karakter
     private enum Direction {
@@ -50,7 +52,17 @@ public class Character {
         return (int) Math.round(y);
     }
 
+    /** Mengatur posisi karakter saat memulihkan save game. */
+    public void setPosition(int x, int y) {
+        this.x = x;
+        this.y = y;
+        this.moving = false;
+        this.animationFrame = 0;
+        this.animationCounter = 0;
+    }
+
     // Area collision karakter
+    @Override
     public Rectangle getBounds() {
         return new Rectangle(
             getX(),

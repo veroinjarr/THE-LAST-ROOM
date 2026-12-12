@@ -2,6 +2,7 @@
 package gui;
 
 import model.InteractableObject;
+import model.GameObjectCollection;
 import model.InteractableObject.ObjectType;
 
 import java.awt.*;
@@ -12,6 +13,8 @@ public class Room1 {
 
     private List<Rectangle> obstacles;
     private List<InteractableObject> interactableObjects;
+    private final GameObjectCollection<InteractableObject> objectCollection =
+            new GameObjectCollection<>();
 
     private Rectangle doorObstacle;
 
@@ -22,6 +25,10 @@ public class Room1 {
 
         createRoom();
         createInteractableObjects();
+
+        for (InteractableObject object : interactableObjects) {
+            objectCollection.put(object.getName(), object);
+        }
     }
 
     // ==========================================
@@ -84,7 +91,17 @@ public class Room1 {
     }
 
     public List<InteractableObject> getInteractableObjects() {
-        return interactableObjects;
+        return objectCollection.getAll();
+    }
+
+    /** Daftar objek interaktif yang diurutkan berdasarkan nama. */
+    public List<InteractableObject> getInteractableObjectsSorted() {
+        return objectCollection.sorted(java.util.Comparator.comparing(InteractableObject::getName));
+    }
+
+    /** Mengambil objek berdasarkan jenisnya menggunakan penyaringan lambda. */
+    public List<InteractableObject> getObjectsByType(ObjectType type) {
+        return objectCollection.filter(object -> object.getType() == type);
     }
 
     public Rectangle getDoorObstacle() {

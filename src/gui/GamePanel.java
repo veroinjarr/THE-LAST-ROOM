@@ -6,6 +6,14 @@ import model.Character;
 import model.InteractableObject;
 import model.InteractableObject.ObjectType;
 import model.Inventory;
+import model.SaveSlot;
+import dao.SaveSlotDAO;
+import exception.DatabaseException;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.Properties;
+import service.GameObjectCollisionService;
 import service.LightingEffect;
 import service.AudioManager;
 import javax.swing.*;
@@ -30,6 +38,8 @@ public class GamePanel extends JPanel implements ActionListener {
     private List<InteractableObject> interactableObjects;
 
     private InteractableObject nearbyObject;
+    private final GameObjectCollisionService collisionService =
+            new GameObjectCollisionService();
 
     private LightingEffect lighting;
 
@@ -242,30 +252,144 @@ private void enterFourthRoom() {
         audioManager.stopFootsteps();
         audioManager.stopAmbient();
 
-        String[] options = {"LANJUTKAN", "KEMBALI KE MENU", "KELUAR"};
-        int choice = JOptionPane.showOptionDialog(
-            this,
-            "Permainan dijeda. Apa yang ingin kamu lakukan?",
-            "PAUSE",
-            JOptionPane.DEFAULT_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            options,
-            options[0]
-        );
+        int choice = HorrorDialog.showPause(this);
 
-        if (choice == 0 || choice == JOptionPane.CLOSED_OPTION) {
-            audioManager.playLoop("/audio/ambience.wav");
-            gameLoop.start();
-            requestFocusInWindow();
+        if (choice == 0 || choice == -1) {
+            resumeAfterPause();
         } else if (choice == 1) {
-            audioManager.stopAll();
-            if (returnToMenuAction != null) {
-                returnToMenuAction.run();
-            }
+            saveProgressFromPause();
+            resumeAfterPause();
         } else if (choice == 2) {
+            loadProgressFromPause();
+        } else if (choice == 3) {
+            audioManager.stopAll();
+            if (returnToMenuAction != null) returnToMenuAction.run();
+        } else if (choice == 4) {
             audioManager.stopAll();
             System.exit(0);
+        }
+    }
+
+    private void resumeAfterPause() {
+        audioManager.playLoop("/audio/ambience.wav");
+        gameLoop.start();
+        requestFocusInWindow();
+    }
+
+    /** Menyimpan kondisi permainan saat ini ke slot MySQL. */
+    private void saveProgressFromPause() {
+        String slotName = HorrorDialog.askSlotName(this);
+        if (slotName == null || slotName.trim().isEmpty()) return;
+        try {
+            new SaveSlotDAO().save(slotName.trim(), currentRoomName(), createSaveData());
+            HorrorDialog.message(this, "SAVE BERHASIL", "Progress berhasil disimpan ke slot: " + slotName.trim(), false);
+        } catch (DatabaseException ex) {
+            HorrorDialog.message(this, "DATABASE ERROR", ex.getMessage(), true);
+        }
+    }
+
+    /** Memilih salah satu slot dan memulihkan seluruh state permainan. */
+    private void loadProgressFromPause() {
+        try {
+            java.util.List<SaveSlot> slots = new SaveSlotDAO().findAll();
+            if (slots.isEmpty()) {
+                HorrorDialog.message(this, "LOAD PROGRESS", "Belum ada progress yang tersimpan.", false);
+                resumeAfterPause();
+                return;
+            }
+            SaveSlot selected = HorrorDialog.chooseSave(this, slots);
+            if (selected == null) { resumeAfterPause(); return; }
+            restoreSaveData(selected.getStateData());
+            gameLoop.start();
+            audioManager.playLoop("/audio/ambience.wav");
+            requestFocusInWindow();
+            repaint();
+        } catch (DatabaseException ex) {
+            HorrorDialog.message(this, "DATABASE ERROR", ex.getMessage(), true);
+            resumeAfterPause();
+        } catch (IOException ex) {
+            HorrorDialog.message(this, "SAVE DATA ERROR", "Data save tidak dapat dibaca: " + ex.getMessage(), true);
+            resumeAfterPause();
+        }
+    }
+
+    private String currentRoomName() {
+        if (roomFour) return "Room 4";
+        if (roomThree) return "Room 3";
+        if (roomTwo) return "Room 2";
+        return "Room 1";
+    }
+
+    private String createSaveData() throws DatabaseException {
+        Properties p = new Properties();
+        p.setProperty("room", currentRoomName());
+        p.setProperty("player.x", String.valueOf(player.getX()));
+        p.setProperty("player.y", String.valueOf(player.getY()));
+        p.setProperty("doorUnlocked", String.valueOf(doorUnlocked));
+        p.setProperty("archiveDoorUnlocked", String.valueOf(archiveDoorUnlocked));
+        p.setProperty("finalDoorUnlocked", String.valueOf(finalDoorUnlocked));
+        p.setProperty("generatorRepaired", String.valueOf(generatorRepaired));
+        p.setProperty("room4JumpscareTriggered", String.valueOf(room4JumpscareTriggered));
+        p.setProperty("journalJumpscareTriggered", String.valueOf(journalJumpscareTriggered));
+        p.setProperty("gameFinished", String.valueOf(gameFinished));
+        int i = 0;
+        for (String item : inventory.getItems()) p.setProperty("inventory." + i++, item);
+        p.setProperty("inventory.count", String.valueOf(i));
+        putObjectStates(p, "r1", room1.getInteractableObjects());
+        putObjectStates(p, "r2", room2.getInteractableObjects());
+        putObjectStates(p, "r3", room3.getInteractableObjects());
+        putObjectStates(p, "r4", room4.getInteractableObjects());
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            p.store(out, "THE LAST ROOM SAVE DATA");
+            return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+        } catch (IOException ex) { throw new DatabaseException("Gagal membentuk data save.", ex); }
+    }
+
+    private void putObjectStates(Properties p, String prefix, List<InteractableObject> objects) {
+        for (InteractableObject object : objects) {
+            String key = prefix + ".object." + java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(object.getName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            p.setProperty(key, String.valueOf(object.isInspected()));
+        }
+    }
+
+    private void restoreSaveData(String encoded) throws IOException {
+        Properties p = new Properties();
+        p.load(new ByteArrayInputStream(java.util.Base64.getDecoder().decode(encoded)));
+        inventory.clear();
+        int count = Integer.parseInt(p.getProperty("inventory.count", "0"));
+        for (int i = 0; i < count; i++) inventory.addItem(p.getProperty("inventory." + i, ""));
+        doorUnlocked = Boolean.parseBoolean(p.getProperty("doorUnlocked", "false"));
+        archiveDoorUnlocked = Boolean.parseBoolean(p.getProperty("archiveDoorUnlocked", "false"));
+        finalDoorUnlocked = Boolean.parseBoolean(p.getProperty("finalDoorUnlocked", "false"));
+        generatorRepaired = Boolean.parseBoolean(p.getProperty("generatorRepaired", "false"));
+        room4JumpscareTriggered = Boolean.parseBoolean(p.getProperty("room4JumpscareTriggered", "false"));
+        journalJumpscareTriggered = Boolean.parseBoolean(p.getProperty("journalJumpscareTriggered", "false"));
+        gameFinished = Boolean.parseBoolean(p.getProperty("gameFinished", "false"));
+        roomTwo = "Room 2".equals(p.getProperty("room"));
+        roomThree = "Room 3".equals(p.getProperty("room"));
+        roomFour = "Room 4".equals(p.getProperty("room"));
+        if (roomFour) loadRoom4(); else if (roomThree) loadRoom3(); else if (roomTwo) loadRoom2(); else loadRoom1();
+        player = new Character(Integer.parseInt(p.getProperty("player.x", "460")),
+                Integer.parseInt(p.getProperty("player.y", "490")));
+        restoreObjectStates(p, "r1", room1.getInteractableObjects());
+        restoreObjectStates(p, "r2", room2.getInteractableObjects());
+        restoreObjectStates(p, "r3", room3.getInteractableObjects());
+        restoreObjectStates(p, "r4", room4.getInteractableObjects());
+        nearbyObject = null;
+        interactWasPressed = false;
+        input.clearPressedKeys();
+        shakeTimer = 0;
+        flickerTimer = 0;
+        repaint();
+    }
+
+    private void restoreObjectStates(Properties p, String prefix, List<InteractableObject> objects) {
+        for (InteractableObject object : objects) {
+            String key = prefix + ".object." + java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(object.getName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            object.setInspected(Boolean.parseBoolean(p.getProperty(key, "false")));
         }
     }
 
@@ -967,17 +1091,12 @@ if (roomFour
 }
 
         // Mendeteksi objek terdekat
-        nearbyObject = null;
-
         Rectangle playerBounds = player.getBounds();
 
-        for (InteractableObject object : interactableObjects) {
-
-            if (object.isNear(playerBounds)) {
-                nearbyObject = object;
-                break;
-            }
-        }
+        // Pencarian objek dilakukan melalui layanan yang memproses objek
+        // sebagai GameObject dan memanggil getBounds() secara polimorfik.
+        nearbyObject = collisionService.findFirstNear(
+                interactableObjects, playerBounds, 35);
         
 
         // Mendeteksi tombol E
@@ -1831,6 +1950,21 @@ drawInteractionPrompt(g2);
     }
 
     g2.drawString(status, 45, 75);
+
+    // Petunjuk visual agar pemain tahu tombol ESC membuka menu pause.
+    int hintX = getWidth() - 190;
+    int hintY = getHeight() - 48;
+    g2.setColor(new Color(0, 0, 0, 175));
+    g2.fillRoundRect(hintX, hintY, 158, 30, 6, 6);
+    g2.setColor(new Color(125, 42, 48));
+    g2.drawRoundRect(hintX, hintY, 158, 30, 6, 6);
+    g2.setColor(new Color(225, 225, 225));
+    g2.setFont(new Font("Monospaced", Font.BOLD, 10));
+    g2.drawString("ESC", hintX + 9, hintY + 19);
+    g2.setColor(new Color(145, 145, 150));
+    g2.drawRect(hintX + 7, hintY + 5, 27, 19);
+    g2.setColor(new Color(225, 225, 225));
+    g2.drawString("PAUSE MENU", hintX + 43, hintY + 19);
 }
 
         

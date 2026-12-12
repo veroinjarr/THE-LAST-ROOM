@@ -3,7 +3,8 @@ package model;
 
 import java.awt.Rectangle;
 
-public class InteractableObject {
+// Dibantu AI untuk menerapkan hierarki objek permainan dan kontrak collision.
+public class InteractableObject extends GameObject implements Collidable {
 
     public enum ObjectType {
         NOTE,
@@ -56,6 +57,7 @@ public class InteractableObject {
         return description;
     }
 
+    @Override
     public Rectangle getBounds() {
         return new Rectangle(bounds);
     }
@@ -70,6 +72,11 @@ public class InteractableObject {
 
     public void inspect() {
         inspected = true;
+    }
+
+    /** Memulihkan status objek dari data save. */
+    public void setInspected(boolean inspected) {
+        this.inspected = inspected;
     }
 
     public String getPrompt() {

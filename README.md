@@ -1,6 +1,8 @@
 # THE LAST ROOM
 ### A 2D Horror Mystery Escape Room Game
 
+> Rekonstruksi PBO II sedang dilakukan bertahap dengan mempertahankan gameplay, cerita, empat ruangan, aset, dan kontrol yang sudah ada.
+
 **THE LAST ROOM** is a 2D horror mystery escape room game developed using Java Swing and Java2D. Players explore an abandoned experimental facility, discover hidden clues, solve puzzles, and uncover the truth behind a mysterious experiment.
 
 Every room contains secrets, mysterious documents, and disturbing discoveries that gradually reveal the player's forgotten identity.
@@ -61,7 +63,7 @@ What begins as an attempt to escape slowly turns into a journey to uncover the t
 
 ## Technologies Used
 
-- **Java** — Main programming language.
+- **Java 17** — Required Java version for the PBO II project.
 - **Java Swing** — Graphical User Interface.
 - **Java2D** — 2D graphics rendering and visual effects.
 - **Apache NetBeans IDE** — Development environment.
@@ -89,6 +91,8 @@ THE-LAST-ROOM/
 │   │   └── StoryEvent.java
 │   │
 │   ├── model/
+│   │   ├── GameObject.java
+│   │   ├── Collidable.java
 │   │   ├── Character.java
 │   │   ├── InteractableObject.java
 │   │   └── Inventory.java
@@ -164,3 +168,26 @@ Developed as a Java Object-Oriented Programming project.
 
 **THE LAST ROOM — The experiment never ends.**
 
+
+
+## Rekonstruksi PBO II
+
+Tahap pertama menambahkan fondasi OOP tanpa mengubah alur permainan:
+
+- `GameObject` menjadi abstract class untuk objek di dunia permainan.
+- `Character` dan `InteractableObject` menjadi turunan `GameObject`.
+- `Collidable` menjadi interface yang digunakan oleh kedua kelas tersebut untuk menyediakan kontrak area collision.
+- Target kompilasi proyek disesuaikan ke Java 17 sesuai panduan proyek mandiri.
+
+Lihat `REKONSTRUKSI_PBO2.md` untuk catatan perubahan dan pekerjaan yang masih harus diselesaikan.
+
+
+## Save/Load Progress MySQL (Tahap 5)
+
+Progress permainan dapat disimpan ke beberapa slot terpisah melalui menu pause (`ESC`). Setiap slot menyimpan ruangan dan posisi karakter, inventory, status puzzle/pintu/generator, flag kejadian cerita, serta status objek yang telah diperiksa. Nama slot yang sama akan menimpa save sebelumnya; nama berbeda membuat perjalanan cerita baru.
+
+Jalankan `database/the_last_room.sql`, tambahkan MySQL Connector/J ke Libraries NetBeans, lalu ikuti `PANDUAN_DATABASE.md`. Fitur ini menggunakan `SaveSlotDAO` dan `SaveSlot`; koneksi MySQL harus aktif saat menyimpan atau memuat.
+
+## Atribusi AI
+
+AI digunakan untuk membantu menyusun abstraksi OOP, layanan koleksi dan collision, hierarki exception, serta kerangka JDBC/DAO dan dokumentasi. Pengembang tetap wajib memeriksa, memahami, menguji, dan menyesuaikan seluruh kode sebelum demo.
