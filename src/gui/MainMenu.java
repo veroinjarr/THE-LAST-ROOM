@@ -91,11 +91,7 @@ public class MainMenu extends JPanel {
             }
         });
 
-        exit.addActionListener(e -> {
-            if (this.exitAction != null) {
-                this.exitAction.run();
-            }
-        });
+        exit.addActionListener(e -> showExitDialog());
 
         content.add(topLabel);
         content.add(Box.createVerticalStrut(35));
@@ -322,4 +318,169 @@ public class MainMenu extends JPanel {
             g2.dispose();
         }
     }
+    
+    
+private void showExitDialog() {
+
+    JDialog dialog = new JDialog(
+        SwingUtilities.getWindowAncestor(this),
+        "EXIT GAME",
+        Dialog.ModalityType.APPLICATION_MODAL
+    );
+
+    dialog.setUndecorated(true);
+    dialog.setSize(480, 270);
+    dialog.setLocationRelativeTo(this);
+    dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+    Color background = new Color(7, 8, 12);
+    Color panel = new Color(17, 19, 25);
+    Color red = new Color(190, 35, 45);
+    Color white = new Color(225, 225, 225);
+
+    JPanel main = new JPanel(new BorderLayout());
+    main.setBackground(background);
+    main.setBorder(
+        BorderFactory.createLineBorder(red, 2)
+    );
+
+    // HEADER TERMINAL
+    JPanel header = new JPanel(new BorderLayout());
+    header.setBackground(new Color(45, 12, 17));
+    header.setBorder(
+        BorderFactory.createEmptyBorder(12, 18, 12, 12)
+    );
+
+    JLabel headerTitle = new JLabel(
+        "▣  CENTRAL SYSTEM  /  EXIT CONFIRMATION"
+    );
+
+    headerTitle.setForeground(new Color(245, 170, 170));
+    headerTitle.setFont(
+        new Font("Monospaced", Font.BOLD, 11)
+    );
+
+    JButton close = new JButton("X");
+    close.setForeground(white);
+    close.setBackground(new Color(75, 20, 25));
+    close.setFont(
+        new Font("Monospaced", Font.BOLD, 12)
+    );
+    close.setFocusPainted(false);
+    close.setBorderPainted(false);
+    close.setPreferredSize(new Dimension(35, 28));
+    close.setCursor(
+        Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+    );
+
+    close.addActionListener(e -> dialog.dispose());
+
+    header.add(headerTitle, BorderLayout.CENTER);
+    header.add(close, BorderLayout.EAST);
+
+    // CONTENT
+    JPanel content = new JPanel();
+    content.setLayout(
+        new BoxLayout(content, BoxLayout.Y_AXIS)
+    );
+    content.setBackground(background);
+    content.setBorder(
+        BorderFactory.createEmptyBorder(30, 25, 15, 25)
+    );
+
+    JLabel warning = new JLabel("WARNING: SESSION TERMINATION");
+    warning.setForeground(red);
+    warning.setFont(
+        new Font("Monospaced", Font.BOLD, 11)
+    );
+    warning.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+    JLabel title = new JLabel("LEAVE THE FACILITY?");
+    title.setForeground(Color.WHITE);
+    title.setFont(
+        new Font("Serif", Font.BOLD, 25)
+    );
+    title.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+    JLabel message = new JLabel(
+        "<html><center>"
+        + "Are you sure you want to terminate<br>"
+        + "your current session?"
+        + "</center></html>"
+    );
+
+    message.setForeground(new Color(165, 165, 170));
+    message.setFont(
+        new Font("Monospaced", Font.PLAIN, 11)
+    );
+    message.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+    content.add(warning);
+    content.add(Box.createVerticalStrut(13));
+    content.add(title);
+    content.add(Box.createVerticalStrut(15));
+    content.add(message);
+
+    // BUTTONS
+    JPanel buttons = new JPanel(
+        new FlowLayout(FlowLayout.CENTER, 15, 15)
+    );
+
+    buttons.setBackground(background);
+
+    JButton yes = new JButton("YES, EXIT");
+    JButton no = new JButton("STAY");
+
+    yes.setBackground(new Color(100, 20, 28));
+    yes.setForeground(Color.WHITE);
+
+    no.setBackground(new Color(35, 39, 47));
+    no.setForeground(Color.WHITE);
+
+    for (JButton button : new JButton[]{yes, no}) {
+
+        button.setFont(
+            new Font("Monospaced", Font.BOLD, 12)
+        );
+
+        button.setFocusPainted(false);
+        button.setBorder(
+            BorderFactory.createLineBorder(
+                new Color(110, 70, 75)
+            )
+        );
+
+        button.setPreferredSize(
+            new Dimension(150, 40)
+        );
+
+        button.setCursor(
+            Cursor.getPredefinedCursor(
+                Cursor.HAND_CURSOR
+            )
+        );
+    }
+
+   yes.addActionListener(e -> {
+    dialog.dispose();
+
+    if (this.exitAction != null) {
+        this.exitAction.run();
+    }
+});
+
+    no.addActionListener(e -> dialog.dispose());
+
+    buttons.add(yes);
+    buttons.add(no);
+
+    main.add(header, BorderLayout.NORTH);
+    main.add(content, BorderLayout.CENTER);
+    main.add(buttons, BorderLayout.SOUTH);
+
+    dialog.setContentPane(main);
+    dialog.setVisible(true);
+}
+
+    
 }
